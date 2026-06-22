@@ -1,0 +1,374 @@
+/* ============================================================
+ *  MTG 3D — Feuille de style principale
+ *  Design premium sombre, glassmorphism, typographie Inter + Cinzel
+ * ============================================================ */
+
+/* --- Reset & Fondation --- */
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  /* Palette de couleurs */
+  --clr-bg: #0a0a0f;
+  --clr-surface: rgba(18, 18, 28, 0.75);
+  --clr-surface-hover: rgba(28, 28, 42, 0.85);
+  --clr-border: rgba(255, 255, 255, 0.08);
+  --clr-border-focus: rgba(168, 130, 255, 0.45);
+  --clr-text: #e8e6f0;
+  --clr-text-muted: #8a86a0;
+  --clr-accent: #a882ff;
+  --clr-accent-glow: rgba(168, 130, 255, 0.35);
+  --clr-gold: #d4a843;
+  --clr-error: #ff5c6e;
+  --clr-error-bg: rgba(255, 92, 110, 0.1);
+  --clr-success: #4ade80;
+
+  /* Typographie */
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Cinzel', serif;
+
+  /* Rayons de bordure */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  /* Transitions */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --transition-fast: 0.2s var(--ease-out);
+  --transition-med: 0.35s var(--ease-out);
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--clr-text);
+  background: var(--clr-bg);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* --- Canvas Three.js --- */
+#canvas-container {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+#canvas-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* --- Overlay UI --- */
+#ui-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 1.5rem 1.5rem;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+#ui-overlay > * {
+  pointer-events: auto;
+}
+
+/* --- Header / Logo --- */
+#app-header {
+  text-align: center;
+  animation: fadeSlideDown 0.8s var(--ease-out) both;
+}
+
+#app-title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+}
+
+.title-magic {
+  background: linear-gradient(135deg, var(--clr-accent), #c9a0ff, var(--clr-gold));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.title-3d {
+  color: var(--clr-gold);
+  -webkit-text-fill-color: var(--clr-gold);
+  font-size: 0.65em;
+  vertical-align: super;
+  margin-left: 0.12em;
+}
+
+.subtitle {
+  font-size: 0.85rem;
+  color: var(--clr-text-muted);
+  font-weight: 300;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-top: 0.35rem;
+}
+
+/* --- Barre de Recherche --- */
+#search-form {
+  width: 100%;
+  max-width: 560px;
+  animation: fadeSlideUp 0.8s 0.15s var(--ease-out) both;
+}
+
+.search-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--clr-surface);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-pill);
+  padding: 0.35rem 0.35rem 0.35rem 1.25rem;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.search-wrapper:focus-within {
+  border-color: var(--clr-border-focus);
+  box-shadow: 0 0 0 4px var(--clr-accent-glow), 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.search-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--clr-text-muted);
+  margin-right: 0.75rem;
+  transition: color var(--transition-fast);
+}
+
+.search-wrapper:focus-within .search-icon {
+  color: var(--clr-accent);
+}
+
+#search-input {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--clr-text);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 400;
+  min-width: 0;
+}
+
+#search-input::placeholder {
+  color: var(--clr-text-muted);
+  font-weight: 300;
+}
+
+#search-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.65rem 1.3rem;
+  background: linear-gradient(135deg, var(--clr-accent), #8b5cf6);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), filter var(--transition-fast);
+  white-space: nowrap;
+}
+
+#search-btn:hover {
+  transform: scale(1.04);
+  box-shadow: 0 4px 20px var(--clr-accent-glow);
+  filter: brightness(1.1);
+}
+
+#search-btn:active {
+  transform: scale(0.97);
+}
+
+.btn-arrow {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--transition-fast);
+}
+
+#search-btn:hover .btn-arrow {
+  transform: translateX(3px);
+}
+
+/* --- Loader --- */
+#loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  animation: fadeIn 0.3s var(--ease-out);
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--clr-border);
+  border-top-color: var(--clr-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.loader-text {
+  font-size: 0.85rem;
+  color: var(--clr-text-muted);
+  font-weight: 300;
+  letter-spacing: 0.06em;
+}
+
+/* --- Messages d'erreur --- */
+#error-message {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: var(--clr-error-bg);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 92, 110, 0.2);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1.25rem;
+  animation: shake 0.5s var(--ease-out);
+}
+
+.error-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--clr-error);
+}
+
+#error-text {
+  font-size: 0.88rem;
+  color: var(--clr-error);
+  font-weight: 400;
+}
+
+/* --- Informations de la carte --- */
+#card-info {
+  position: fixed;
+  bottom: 3.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  animation: fadeSlideUp 0.5s var(--ease-out) both;
+  z-index: 11;
+}
+
+#card-name {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--clr-text);
+  letter-spacing: 0.04em;
+}
+
+#card-type {
+  font-size: 0.8rem;
+  color: var(--clr-text-muted);
+  font-weight: 300;
+  margin-top: 0.2rem;
+}
+
+/* --- Footer / Indices --- */
+#app-footer {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  animation: fadeSlideUp 0.8s 0.3s var(--ease-out) both;
+  z-index: 11;
+}
+
+.hint {
+  font-size: 0.75rem;
+  color: var(--clr-text-muted);
+  font-weight: 300;
+  letter-spacing: 0.03em;
+  text-align: center;
+  opacity: 0.7;
+}
+
+/* --- Utilitaires --- */
+.hidden {
+  display: none !important;
+}
+
+/* --- Animations --- */
+@keyframes fadeSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 50%, 90% { transform: translateX(-4px); }
+  30%, 70% { transform: translateX(4px); }
+}
+
+/* --- Responsive --- */
+@media (max-width: 640px) {
+  #ui-overlay {
+    padding: 1.25rem 1rem;
+  }
+
+  .btn-text {
+    display: none;
+  }
+
+  #search-btn {
+    padding: 0.65rem 0.85rem;
+  }
+
+  .hint {
+    font-size: 0.65rem;
+  }
+}

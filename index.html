@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MTG 3D — Visualiseur de Cartes Holographiques</title>
+    <meta name="description" content="Visualisez vos cartes Magic: The Gathering en 3D avec un effet holographique interactif." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  </head>
+  <body>
+    <!-- ===== CONTENEUR PRINCIPAL DU CANVAS THREE.JS ===== -->
+    <div id="canvas-container"></div>
+
+    <!-- ===== INTERFACE UTILISATEUR SUPERPOSÉE ===== -->
+    <div id="ui-overlay">
+      <!-- Logo / Titre -->
+      <header id="app-header">
+        <h1 id="app-title">
+          <span class="title-magic">MTG</span>
+          <span class="title-3d">3D</span>
+        </h1>
+        <p class="subtitle">Visualiseur Holographique</p>
+      </header>
+
+      <!-- Barre de recherche -->
+      <form id="search-form" autocomplete="off">
+        <div class="search-wrapper">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input
+            type="text"
+            id="search-input"
+            placeholder="Rechercher une carte (ex: Black Lotus, Lightning Bolt...)"
+            required
+          />
+          <button type="submit" id="search-btn">
+            <span class="btn-text">Chercher</span>
+            <svg class="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="5" y1="12" x2="19" y2="12"/>
+              <polyline points="12 5 19 12 12 19"/>
+            </svg>
+          </button>
+        </div>
+      </form>
+
+      <!-- Indicateur de chargement -->
+      <div id="loader" class="hidden">
+        <div class="spinner"></div>
+        <p class="loader-text">Invocation en cours...</p>
+      </div>
+
+      <!-- Message d'erreur -->
+      <div id="error-message" class="hidden">
+        <svg class="error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="15" y1="9" x2="9" y2="15"/>
+          <line x1="9" y1="9" x2="15" y2="15"/>
+        </svg>
+        <p id="error-text"></p>
+      </div>
+
+      <!-- Nom de la carte trouvée -->
+      <div id="card-info" class="hidden">
+        <p id="card-name"></p>
+        <p id="card-type"></p>
+      </div>
+
+      <!-- Instructions -->
+      <footer id="app-footer">
+        <p class="hint">🖱️ Survolez la carte pour l'incliner &nbsp;|&nbsp; Déplacez la souris pour l'effet foil</p>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
