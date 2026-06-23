@@ -8,26 +8,22 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
   </head>
   <body>
-    <!-- ===== CONTENEUR PRINCIPAL DU CANVAS THREE.JS ===== -->
-    <div id="canvas-container"></div>
 
-    <!-- ===== INTERFACE UTILISATEUR SUPERPOSÉE ===== -->
-    <div id="ui-overlay">
-      <!-- Logo / Titre -->
-      <header id="app-header">
-        <h1 id="app-title">
-          <span class="title-magic">MTG</span>
-          <span class="title-3d">3D</span>
-        </h1>
-        <p class="subtitle">Visualiseur Holographique</p>
-      </header>
+    <!-- ===== BARRE SUPÉRIEURE FIXE (Header + Recherche) ===== -->
+    <header id="top-bar">
+      <div class="top-bar-inner">
+        <!-- Logo compact -->
+        <a href="#" id="logo-link" aria-label="Retour à l'accueil">
+          <h1 id="app-title">
+            <span class="title-magic">MTG</span>
+            <span class="title-3d">3D</span>
+          </h1>
+        </a>
 
-      <!-- Barre de recherche -->
-      <form id="search-form" autocomplete="off">
-        <div class="search-wrapper">
+        <!-- Barre de recherche dynamique (pas de bouton submit) -->
+        <div class="search-wrapper" id="search-wrapper">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="8"/>
             <line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -35,44 +31,80 @@
           <input
             type="text"
             id="search-input"
-            placeholder="Rechercher une carte (ex: Black Lotus, Lightning Bolt...)"
-            required
+            placeholder="Rechercher une carte ou une extension…"
+            autocomplete="off"
           />
-          <button type="submit" id="search-btn">
-            <span class="btn-text">Chercher</span>
-            <svg class="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="5" y1="12" x2="19" y2="12"/>
-              <polyline points="12 5 19 12 12 19"/>
-            </svg>
-          </button>
+          <!-- Spinner inline pour le chargement -->
+          <div id="search-spinner" class="hidden">
+            <div class="spinner-small"></div>
+          </div>
         </div>
-      </form>
-
-      <!-- Indicateur de chargement -->
-      <div id="loader" class="hidden">
-        <div class="spinner"></div>
-        <p class="loader-text">Invocation en cours...</p>
       </div>
+    </header>
 
-      <!-- Message d'erreur -->
-      <div id="error-message" class="hidden">
-        <svg class="error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <!-- ===== ZONE PRINCIPALE : GRILLE DE CARTES ===== -->
+    <main id="main-content">
+      <!-- Message d'état (erreurs, aucun résultat) -->
+      <div id="status-message" class="hidden">
+        <svg class="status-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="10"/>
           <line x1="15" y1="9" x2="9" y2="15"/>
           <line x1="9" y1="9" x2="15" y2="15"/>
         </svg>
-        <p id="error-text"></p>
+        <p id="status-text"></p>
       </div>
 
-      <!-- Nom de la carte trouvée -->
-      <div id="card-info" class="hidden">
+      <!-- État vide initial -->
+      <div id="empty-state">
+        <p class="empty-title">Explorez l'univers Magic</p>
+        <p class="empty-subtitle">Tapez un nom de carte ou d'extension pour commencer</p>
+      </div>
+
+      <!-- Grille de cartes (4 par rangée) -->
+      <div id="card-grid"></div>
+
+      <!-- Contrôles de pagination -->
+      <div id="pagination" class="hidden">
+        <button id="btn-prev" class="pagination-btn" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+        <span id="page-info"></span>
+        <button id="btn-next" class="pagination-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 6 15 12 9 18"/>
+          </svg>
+        </button>
+      </div>
+    </main>
+
+    <!-- ===== OVERLAY D'INSPECTION 3D ===== -->
+    <div id="inspection-overlay" class="hidden">
+      <!-- Fond cliquable pour fermer -->
+      <div id="inspection-backdrop"></div>
+
+      <!-- Canvas Three.js -->
+      <div id="canvas-container"></div>
+
+      <!-- Bouton fermer -->
+      <button id="btn-close-inspection" aria-label="Fermer l'inspection">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+
+      <!-- Informations de la carte inspectée -->
+      <div id="card-info">
         <p id="card-name"></p>
         <p id="card-type"></p>
+        <p id="card-set"></p>
       </div>
 
-      <!-- Instructions -->
-      <footer id="app-footer">
-        <p class="hint">🖱️ Survolez la carte pour l'incliner &nbsp;|&nbsp; Déplacez la souris pour l'effet foil</p>
+      <!-- Indice d'interaction -->
+      <footer id="inspection-hint">
+        <p class="hint">🖱️ Survolez pour incliner &nbsp;|&nbsp; Déplacez pour l'effet foil &nbsp;|&nbsp; <kbd>Échap</kbd> pour fermer</p>
       </footer>
     </div>
 

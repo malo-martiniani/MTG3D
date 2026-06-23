@@ -1,6 +1,7 @@
 /* ============================================================
  *  MTG 3D — Feuille de style principale
- *  Design premium sombre, glassmorphism, typographie Inter + Cinzel
+ *  Layout : Top bar + Grille scrollable + Overlay d'inspection 3D
+ *  Design premium sombre, glassmorphism, Inter + Cinzel
  * ============================================================ */
 
 /* --- Reset & Fondation --- */
@@ -15,27 +16,31 @@
 :root {
   /* Palette de couleurs */
   --clr-bg: #0a0a0f;
-  --clr-surface: rgba(18, 18, 28, 0.75);
-  --clr-surface-hover: rgba(28, 28, 42, 0.85);
-  --clr-border: rgba(255, 255, 255, 0.08);
+  --clr-bg-elevated: #0e0e18;
+  --clr-surface: rgba(18, 18, 28, 0.80);
+  --clr-surface-hover: rgba(28, 28, 42, 0.90);
+  --clr-border: rgba(255, 255, 255, 0.07);
   --clr-border-focus: rgba(168, 130, 255, 0.45);
   --clr-text: #e8e6f0;
   --clr-text-muted: #8a86a0;
+  --clr-text-dim: #5c586e;
   --clr-accent: #a882ff;
-  --clr-accent-glow: rgba(168, 130, 255, 0.35);
+  --clr-accent-glow: rgba(168, 130, 255, 0.30);
   --clr-gold: #d4a843;
   --clr-error: #ff5c6e;
-  --clr-error-bg: rgba(255, 92, 110, 0.1);
-  --clr-success: #4ade80;
+  --clr-error-bg: rgba(255, 92, 110, 0.08);
 
   /* Typographie */
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-display: 'Cinzel', serif;
 
+  /* Espacements */
+  --top-bar-height: 64px;
+
   /* Rayons de bordure */
   --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
   --radius-pill: 999px;
 
   /* Transitions */
@@ -49,54 +54,51 @@ body {
   font-family: var(--font-body);
   color: var(--clr-text);
   background: var(--clr-bg);
-  overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  min-height: 100vh;
 }
 
-/* --- Canvas Three.js --- */
-#canvas-container {
+/* ============================================================
+ *  TOP BAR — Header fixe avec logo + recherche
+ * ============================================================ */
+
+#top-bar {
   position: fixed;
-  inset: 0;
-  z-index: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  height: var(--top-bar-height);
+  background: rgba(10, 10, 15, 0.85);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  border-bottom: 1px solid var(--clr-border);
 }
 
-#canvas-container canvas {
-  display: block;
-  width: 100%;
+.top-bar-inner {
+  max-width: 1200px;
+  margin: 0 auto;
   height: 100%;
-}
-
-/* --- Overlay UI --- */
-#ui-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  padding: 1.5rem 1.5rem;
-  gap: 0.75rem;
-  pointer-events: none;
+  gap: 1.25rem;
+  padding: 0 1.5rem;
 }
 
-#ui-overlay > * {
-  pointer-events: auto;
-}
-
-/* --- Header / Logo --- */
-#app-header {
-  text-align: center;
-  animation: fadeSlideDown 0.8s var(--ease-out) both;
+/* --- Logo --- */
+#logo-link {
+  text-decoration: none;
+  flex-shrink: 0;
 }
 
 #app-title {
   font-family: var(--font-display);
-  font-size: clamp(2rem, 5vw, 3.2rem);
+  font-size: 1.35rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.1;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .title-magic {
@@ -109,51 +111,36 @@ body {
 .title-3d {
   color: var(--clr-gold);
   -webkit-text-fill-color: var(--clr-gold);
-  font-size: 0.65em;
+  font-size: 0.6em;
   vertical-align: super;
-  margin-left: 0.12em;
+  margin-left: 0.08em;
 }
 
-.subtitle {
-  font-size: 0.85rem;
-  color: var(--clr-text-muted);
-  font-weight: 300;
-  letter-spacing: 0.15em;
-  text-transform: uppercase;
-  margin-top: 0.35rem;
-}
-
-/* --- Barre de Recherche --- */
-#search-form {
-  width: 100%;
-  max-width: 560px;
-  animation: fadeSlideUp 0.8s 0.15s var(--ease-out) both;
-}
-
+/* --- Barre de recherche --- */
 .search-wrapper {
+  flex: 1;
+  max-width: 480px;
   position: relative;
   display: flex;
   align-items: center;
   background: var(--clr-surface);
-  backdrop-filter: blur(24px) saturate(1.4);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
   border: 1px solid var(--clr-border);
   border-radius: var(--radius-pill);
-  padding: 0.35rem 0.35rem 0.35rem 1.25rem;
+  padding: 0.4rem 0.9rem;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .search-wrapper:focus-within {
   border-color: var(--clr-border-focus);
-  box-shadow: 0 0 0 4px var(--clr-accent-glow), 0 8px 32px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 0 0 3px var(--clr-accent-glow);
 }
 
 .search-icon {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   color: var(--clr-text-muted);
-  margin-right: 0.75rem;
+  margin-right: 0.6rem;
   transition: color var(--transition-fast);
 }
 
@@ -168,207 +155,423 @@ body {
   outline: none;
   color: var(--clr-text);
   font-family: var(--font-body);
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   font-weight: 400;
   min-width: 0;
 }
 
 #search-input::placeholder {
-  color: var(--clr-text-muted);
+  color: var(--clr-text-dim);
   font-weight: 300;
 }
 
-#search-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.65rem 1.3rem;
-  background: linear-gradient(135deg, var(--clr-accent), #8b5cf6);
-  color: #fff;
-  font-family: var(--font-body);
-  font-size: 0.85rem;
-  font-weight: 600;
-  border: none;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast), filter var(--transition-fast);
-  white-space: nowrap;
-}
-
-#search-btn:hover {
-  transform: scale(1.04);
-  box-shadow: 0 4px 20px var(--clr-accent-glow);
-  filter: brightness(1.1);
-}
-
-#search-btn:active {
-  transform: scale(0.97);
-}
-
-.btn-arrow {
-  width: 16px;
-  height: 16px;
-  transition: transform var(--transition-fast);
-}
-
-#search-btn:hover .btn-arrow {
-  transform: translateX(3px);
-}
-
-/* --- Loader --- */
-#loader {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  animation: fadeIn 0.3s var(--ease-out);
-}
-
-.spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid var(--clr-border);
+/* Spinner inline dans la recherche */
+.spinner-small {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--clr-border);
   border-top-color: var(--clr-accent);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin 0.7s linear infinite;
 }
 
-.loader-text {
-  font-size: 0.85rem;
+/* ============================================================
+ *  ZONE PRINCIPALE — Contenu scrollable
+ * ============================================================ */
+
+#main-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: calc(var(--top-bar-height) + 2rem) 1.5rem 3rem;
+  min-height: 100vh;
+}
+
+/* --- État vide initial --- */
+#empty-state {
+  text-align: center;
+  padding: 6rem 2rem;
+  animation: fadeIn 0.6s var(--ease-out) both;
+}
+
+.empty-title {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: var(--clr-text);
+  margin-bottom: 0.5rem;
+  background: linear-gradient(135deg, var(--clr-accent), var(--clr-gold));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.empty-subtitle {
+  font-size: 0.9rem;
   color: var(--clr-text-muted);
   font-weight: 300;
-  letter-spacing: 0.06em;
 }
 
-/* --- Messages d'erreur --- */
-#error-message {
+/* --- Messages d'état (erreurs) --- */
+#status-message {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  justify-content: center;
+  gap: 0.5rem;
   background: var(--clr-error-bg);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 92, 110, 0.2);
+  border: 1px solid rgba(255, 92, 110, 0.15);
   border-radius: var(--radius-md);
-  padding: 0.75rem 1.25rem;
-  animation: shake 0.5s var(--ease-out);
+  padding: 0.7rem 1.2rem;
+  margin-bottom: 1.5rem;
+  animation: fadeSlideDown 0.4s var(--ease-out);
 }
 
-.error-icon {
-  width: 20px;
-  height: 20px;
+.status-icon {
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
   color: var(--clr-error);
 }
 
-#error-text {
-  font-size: 0.88rem;
+#status-text {
+  font-size: 0.85rem;
   color: var(--clr-error);
   font-weight: 400;
 }
 
-/* --- Informations de la carte --- */
-#card-info {
+/* ============================================================
+ *  GRILLE DE CARTES — 4 par rangée, responsive
+ * ============================================================ */
+
+#card-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+  animation: fadeSlideUp 0.5s var(--ease-out) both;
+}
+
+.card-tile {
+  position: relative;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--clr-bg-elevated);
+  border: 1px solid var(--clr-border);
+  transition: transform var(--transition-med),
+              box-shadow var(--transition-med),
+              border-color var(--transition-med);
+}
+
+.card-tile:hover {
+  transform: translateY(-6px) scale(1.02);
+  box-shadow: 0 12px 40px rgba(168, 130, 255, 0.15),
+              0 4px 16px rgba(0, 0, 0, 0.4);
+  border-color: var(--clr-accent-glow);
+  z-index: 2;
+}
+
+.card-tile:active {
+  transform: translateY(-2px) scale(0.99);
+}
+
+.card-tile-img {
+  width: 100%;
+  aspect-ratio: 488 / 680;
+  display: block;
+  object-fit: cover;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  transition: filter var(--transition-fast);
+}
+
+.card-tile:hover .card-tile-img {
+  filter: brightness(1.08);
+}
+
+.card-tile-info {
+  padding: 0.55rem 0.65rem;
+}
+
+.card-tile-name {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--clr-text);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-tile-set {
+  font-size: 0.62rem;
+  color: var(--clr-text-dim);
+  font-weight: 300;
+  margin-top: 0.1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============================================================
+ *  PAGINATION
+ * ============================================================ */
+
+#pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem 0 1rem;
+  animation: fadeIn 0.4s var(--ease-out) both;
+}
+
+.pagination-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--clr-surface);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-sm);
+  color: var(--clr-text);
+  cursor: pointer;
+  transition: background var(--transition-fast),
+              border-color var(--transition-fast),
+              transform var(--transition-fast);
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background: var(--clr-surface-hover);
+  border-color: var(--clr-accent-glow);
+  transform: scale(1.05);
+}
+
+.pagination-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.pagination-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+#page-info {
+  font-size: 0.82rem;
+  color: var(--clr-text-muted);
+  font-weight: 400;
+  min-width: 80px;
+  text-align: center;
+}
+
+/* ============================================================
+ *  OVERLAY D'INSPECTION 3D
+ * ============================================================ */
+
+#inspection-overlay {
   position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 0.3s var(--ease-out);
+}
+
+#inspection-overlay.hidden {
+  display: none !important;
+}
+
+#inspection-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 4, 8, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+/* Canvas Three.js dans l'overlay */
+#canvas-container {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+#canvas-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+
+/* Bouton fermer */
+#btn-close-inspection {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 10;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  color: var(--clr-text);
+  cursor: pointer;
+  transition: background var(--transition-fast),
+              transform var(--transition-fast);
+}
+
+#btn-close-inspection:hover {
+  background: rgba(255, 255, 255, 0.12);
+  transform: scale(1.1);
+}
+
+#btn-close-inspection svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Info carte dans l'overlay */
+#card-info {
+  position: absolute;
   bottom: 3.5rem;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
+  z-index: 10;
+  pointer-events: none;
   animation: fadeSlideUp 0.5s var(--ease-out) both;
-  z-index: 11;
 }
 
 #card-name {
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   font-weight: 600;
   color: var(--clr-text);
   letter-spacing: 0.04em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
 }
 
 #card-type {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: var(--clr-text-muted);
   font-weight: 300;
-  margin-top: 0.2rem;
+  margin-top: 0.15rem;
 }
 
-/* --- Footer / Indices --- */
-#app-footer {
-  position: fixed;
+#card-set {
+  font-size: 0.72rem;
+  color: var(--clr-text-dim);
+  font-weight: 300;
+  margin-top: 0.1rem;
+}
+
+/* Indice d'interaction */
+#inspection-hint {
+  position: absolute;
   bottom: 1rem;
   left: 50%;
   transform: translateX(-50%);
-  animation: fadeSlideUp 0.8s 0.3s var(--ease-out) both;
-  z-index: 11;
+  z-index: 10;
+  pointer-events: none;
 }
 
 .hint {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: var(--clr-text-muted);
   font-weight: 300;
   letter-spacing: 0.03em;
   text-align: center;
-  opacity: 0.7;
+  opacity: 0.6;
+  white-space: nowrap;
 }
 
-/* --- Utilitaires --- */
+.hint kbd {
+  display: inline-block;
+  padding: 0.1em 0.4em;
+  font-size: 0.68rem;
+  font-family: var(--font-body);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  color: var(--clr-text-muted);
+}
+
+/* ============================================================
+ *  UTILITAIRES
+ * ============================================================ */
+
 .hidden {
   display: none !important;
 }
 
-/* --- Animations --- */
+/* ============================================================
+ *  ANIMATIONS
+ * ============================================================ */
+
 @keyframes fadeSlideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(-16px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes fadeSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes fadeIn {
   from { opacity: 0; }
-  to { opacity: 1; }
+  to   { opacity: 1; }
 }
 
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  10%, 50%, 90% { transform: translateX(-4px); }
-  30%, 70% { transform: translateX(4px); }
+/* ============================================================
+ *  RESPONSIVE
+ * ============================================================ */
+
+/* Tablette */
+@media (max-width: 900px) {
+  #card-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
 }
 
-/* --- Responsive --- */
-@media (max-width: 640px) {
-  #ui-overlay {
-    padding: 1.25rem 1rem;
+/* Mobile */
+@media (max-width: 600px) {
+  .top-bar-inner {
+    padding: 0 1rem;
+    gap: 0.75rem;
   }
 
-  .btn-text {
-    display: none;
+  #app-title {
+    font-size: 1.1rem;
   }
 
-  #search-btn {
-    padding: 0.65rem 0.85rem;
+  #main-content {
+    padding: calc(var(--top-bar-height) + 1.25rem) 1rem 2rem;
+  }
+
+  #card-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+  }
+
+  .card-tile-name {
+    font-size: 0.65rem;
   }
 
   .hint {
-    font-size: 0.65rem;
+    font-size: 0.62rem;
+    white-space: normal;
   }
 }

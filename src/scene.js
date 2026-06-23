@@ -1,16 +1,16 @@
 /**
  * ============================================================
  *  scene.js — Module de la scène Three.js
- * 
+ *
  *  Référence les skills :
- *   - threejs-fundamentals : boilerplate Scène/Caméra/Renderer/Redimensionnement
- *   - threejs-textures     : chargement & configuration des textures (colorSpace, filtering)
+ *   - threejs-fundamentals : boilerplate Scène/Caméra/Renderer
+ *   - threejs-textures     : chargement & configuration des textures
  *   - threejs-materials    : ShaderMaterial, DoubleSide, uniforms
- *   - threejs-interaction  : suivi de la souris en coordonnées normalisées (NDC)
- *   - threejs-shaders      : ShaderMaterial custom, varyings, uniforms, GLSL
+ *   - threejs-interaction  : suivi souris NDC, lerp lissé
+ *   - threejs-shaders      : GLSL custom, FBM noise, Fresnel
  *
  *  Architecture : la scène est initialisée UNE SEULE FOIS.
- *  À chaque recherche, seule la texture du mesh est mise à jour.
+ *  À chaque inspection, seule la texture du mesh est mise à jour.
  * ============================================================
  */
 
@@ -20,30 +20,33 @@ import * as THREE from 'three';
  *  CONSTANTES & DIMENSIONS
  * ============================================================ */
 
-/** Ratio standard d'une carte MTG : 2.5 x 3.5 pouces → ratio ≈ 0.714 */
+/** Ratio standard d'une carte MTG : 2.5 x 3.5 pouces */
 const CARD_WIDTH = 2.5;
 const CARD_HEIGHT = 3.5;
 
-/** Intensité maximale de l'inclinaison en radians */
-const MAX_TILT = 0.25;
+/** Intensité maximale de l'inclinaison en radians (plus grand = plus dramatique) */
+const MAX_TILT = 0.35;
 
-/** Facteur de lissage pour le lerp (interpolation linéaire) */
-const LERP_FACTOR = 0.065;
+/**
+ * Facteur de lissage pour l'interpolation (Lerp).
+ * Augmenté de 0.065 → 0.18 pour un suivi plus réactif (snappy).
+ * 1.0 = instantané, 0.0 = immobile. 0.18 donne un bon équilibre
+ * entre réactivité et fluidité.
+ */
+const LERP_FACTOR = 0.18;
 
 /* ============================================================
- *  SHADERS GLSL — Effet Holographique / Foil
+ *  SHADERS GLSL — Effet Holographique Organique
+ *
+ *  Réécriture complète : le pattern de bandes diagonales linéaires
+ *  est remplacé par du bruit FBM multi-octave pour un rendu
+ *  organique et diffusé, plus proche d'un vrai foil MTG.
  *
  *  Ref: threejs-shaders skill
- *    - ShaderMaterial avec uniforms (time, tilt, texture)
- *    - Varyings pour passer UV et position au fragment shader
- *    - Fonctions GLSL (mix, smoothstep, sin, cos, fract, dot)
  * ============================================================ */
 
 /**
- * Vertex Shader
- * Transmet les UV et la position en espace monde au fragment shader.
- * Ref skill: built-in uniforms (modelViewMatrix, projectionMatrix)
- *            built-in attributes (position, uv, normal)
+ * Vertex Shader — Transmet UV, position monde et normale.
  */
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
@@ -52,66 +55,122 @@ const vertexShader = /* glsl */ `
 
   void main() {
     vUv = uv;
-    // Position en espace monde pour les calculs de réflexion
     vWorldPosition = (modelMatrix * vec4(position, 1.0)).xyz;
-    // Normale en espace vue pour l'éclairage
     vNormal = normalize(normalMatrix * normal);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
 /**
- * Fragment Shader — Effet Foil / Holographique
- * 
- * L'effet se compose de :
- *  1. La texture de la carte (image Scryfall)
- *  2. Un spectre arc-en-ciel/iridescent qui se déplace selon l'inclinaison (tilt)
- *  3. Un effet de brillance (fresnel) sur les bords
- *  4. Une animation temporelle subtile pour le scintillement
+ * Fragment Shader — Effet Foil Organique
  *
- * Ref skill threejs-shaders: Fresnel effect, noise-based effects, texture sampling
+ * L'effet se compose de :
+ *  1. Bruit FBM (Fractional Brownian Motion) multi-octave pour des motifs
+ *     organiques fluides au lieu de bandes droites
+ *  2. Palette de couleurs iridescentes basée sur cos() pour un spectre
+ *     arc-en-ciel doux et naturel
+ *  3. Cellules Voronoi simplifiées pour un effet de caustiques lumineuses
+ *  4. Fresnel quadratique (plus doux que cubique) pour la brillance de bord
+ *  5. Animation temporelle subtile (flux lent, pas de pulsation)
  */
 const fragmentShader = /* glsl */ `
   uniform sampler2D uTexture;
   uniform float uTime;
-  uniform vec2 uTilt;        // Inclinaison X/Y normalisée (-1 à 1)
-  uniform float uShowBack;   // 0.0 = face avant, 1.0 = face arrière
+  uniform vec2 uTilt;
+  uniform float uShowBack;
   uniform sampler2D uBackTexture;
 
   varying vec2 vUv;
   varying vec3 vWorldPosition;
   varying vec3 vNormal;
 
-  /* --- Fonction utilitaire : conversion HSL → RGB --- */
-  vec3 hsl2rgb(float h, float s, float l) {
-    vec3 rgb = clamp(
-      abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0,
-      0.0, 1.0
-    );
-    return l + s * (rgb - 0.5) * (1.0 - abs(2.0 * l - 1.0));
+  /* ---- Bruit de valeur (hash) ---- */
+  float hash21(vec2 p) {
+    p = fract(p * vec2(233.34, 851.73));
+    p += dot(p, p + 23.45);
+    return fract(p.x * p.y);
   }
 
-  /* --- Bruit simple pour la granularité du foil --- */
-  float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-  }
-
+  /* ---- Bruit de valeur 2D lissé ---- */
   float noise(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
+    // Interpolation cubique (Hermite) pour du lissage naturel
     vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
+
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  }
+
+  /**
+   * FBM (Fractional Brownian Motion) — bruit multi-octave.
+   * Superpose 4 octaves à des fréquences et amplitudes décroissantes
+   * pour obtenir un motif organique riche en détails.
+   */
+  float fbm(vec2 p) {
+    float val = 0.0;
+    float amp = 0.5;
+    float freq = 1.0;
+    // Matrice de rotation entre octaves pour casser la répétition
+    mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+
+    for (int i = 0; i < 4; i++) {
+      val += amp * noise(p * freq);
+      p = rot * p;
+      freq *= 2.1;
+      amp *= 0.48;
+    }
+    return val;
+  }
+
+  /**
+   * Palette iridescente basée sur cos().
+   * Produit un spectre arc-en-ciel doux et continu,
+   * plus naturel que la conversion HSL linéaire.
+   *
+   * Formule : color = a + b * cos(2π * (c * t + d))
+   * Ref: Inigo Quilez — cosine color palettes
+   */
+  vec3 paletteIridescente(float t) {
+    // Coefficients ajustés pour un spectre foil MTG (violet → bleu → cyan → vert → or)
+    vec3 a = vec3(0.5, 0.5, 0.5);
+    vec3 b = vec3(0.5, 0.5, 0.5);
+    vec3 c = vec3(1.0, 1.0, 1.0);
+    vec3 d = vec3(0.00, 0.33, 0.67);
+    return a + b * cos(6.28318 * (c * t + d));
+  }
+
+  /**
+   * Voronoi simplifié — génère des cellules organiques
+   * pour un effet de caustiques lumineuses naturelles.
+   */
+  float voronoi(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    float minDist = 1.0;
+
+    for (int y = -1; y <= 1; y++) {
+      for (int x = -1; x <= 1; x++) {
+        vec2 voisin = vec2(float(x), float(y));
+        // Point aléatoire dans la cellule voisine
+        vec2 point = vec2(hash21(i + voisin), hash21(i + voisin + 100.0));
+        // Animation lente du point
+        point = 0.5 + 0.5 * sin(uTime * 0.15 + 6.28 * point);
+        vec2 diff = voisin + point - f;
+        float dist = length(diff);
+        minDist = min(minDist, dist);
+      }
+    }
+    return minDist;
   }
 
   void main() {
     // --- Choix de la face (avant / arrière) ---
     vec2 uvCarte = vUv;
-    
-    // Si on affiche le dos, on inverse les UV horizontalement
     if (uShowBack > 0.5) {
       uvCarte.x = 1.0 - uvCarte.x;
     }
@@ -120,49 +179,57 @@ const fragmentShader = /* glsl */ `
       ? texture2D(uBackTexture, uvCarte)
       : texture2D(uTexture, uvCarte);
 
-    // --- Calcul de l'effet holographique (uniquement face avant) ---
+    // --- Effet holographique organique (face avant uniquement) ---
     if (uShowBack < 0.5) {
-      // 1. Spectre arc-en-ciel basé sur le tilt et la position UV
-      // Le décalage de teinte dépend de l'inclinaison de la carte
-      float hueShift = dot(uTilt, vec2(0.5, 0.5));
-      float hue = fract(
-        vUv.x * 0.8 + vUv.y * 0.6
-        + hueShift * 2.0
-        + uTime * 0.05
-      );
+      // Coordonnées déformées par le tilt pour que le motif réagisse
+      vec2 uvDeforme = vUv + uTilt * 0.3;
+      float temps = uTime * 0.12;
 
-      // Couleur iridescente avec saturation contrôlée
-      vec3 couleurArcEnCiel = hsl2rgb(hue, 0.75, 0.6);
+      // 1. Bruit FBM — motif organique macro (grandes volutes)
+      float bruitMacro = fbm(uvDeforme * 3.0 + temps);
 
-      // 2. Masque de brillance — plus intense vers les bords et selon l'angle
-      // Utilise un pattern diagonal qui se déplace avec le tilt
-      float diagonale = vUv.x + vUv.y;
-      float bande = sin(diagonale * 12.0 - uTilt.x * 8.0 - uTilt.y * 6.0 + uTime * 0.8);
-      bande = smoothstep(0.2, 1.0, bande);
+      // 2. Bruit FBM — motif moyen (détails intermédiaires)
+      float bruitMoyen = fbm(uvDeforme * 7.0 - temps * 0.7 + bruitMacro);
 
-      // 3. Effet de brillance locale (simule des micro-particules métalliques)
-      float grain = noise(vUv * 80.0 + uTime * 0.3);
-      float etincelle = smoothstep(0.6, 0.95, grain);
+      // 3. Voronoi — cellules de caustiques lumineuses
+      float cellules = voronoi(uvDeforme * 5.0 + vec2(bruitMacro * 0.5));
+      float caustiques = smoothstep(0.0, 0.6, cellules);
 
-      // 4. Intensité globale du foil basée sur l'angle d'inclinaison
+      // 4. Teinte iridescente — dépend du tilt, de la position et du bruit
+      float teinte = bruitMacro * 0.6
+                   + bruitMoyen * 0.3
+                   + dot(uTilt, vec2(0.7, 0.5)) * 1.5
+                   + vUv.x * 0.3 + vUv.y * 0.2;
+
+      vec3 couleurFoil = paletteIridescente(teinte);
+
+      // 5. Micro-brillances — fines particules métalliques
+      float microGrain = noise(vUv * 120.0 + temps * 2.0);
+      float etincelles = smoothstep(0.72, 0.95, microGrain) * 0.4;
+
+      // 6. Masque de combinaison — mélange bruit + caustiques
+      float masqueFoil = bruitMoyen * 0.5 + caustiques * 0.4 + etincelles;
+      masqueFoil = smoothstep(0.15, 0.85, masqueFoil);
+
+      // 7. Intensité globale basée sur l'angle d'inclinaison
       float angleTilt = length(uTilt);
-      float intensiteFoil = smoothstep(0.0, 0.5, angleTilt) * 0.55;
+      float intensite = smoothstep(0.02, 0.45, angleTilt) * 0.55;
 
-      // 5. Fresnel simplifié — effet de brillance sur les bords
+      // 8. Fresnel quadratique — brillance plus douce sur les bords
       vec3 viewDir = normalize(cameraPosition - vWorldPosition);
-      float fresnel = pow(1.0 - max(0.0, dot(viewDir, vNormal)), 3.0);
-      fresnel *= 0.3;
+      float fresnel = pow(1.0 - max(0.0, dot(viewDir, vNormal)), 2.0);
+      fresnel *= 0.25;
 
-      // Combinaison : texture de base + overlay holographique
-      vec3 foilOverlay = couleurArcEnCiel * (bande * 0.7 + etincelle * 0.3);
+      // Combinaison finale : texture + overlay holographique organique
+      vec3 foilOverlay = couleurFoil * masqueFoil;
       couleurTexture.rgb = mix(
         couleurTexture.rgb,
         couleurTexture.rgb + foilOverlay,
-        intensiteFoil + fresnel
+        intensite + fresnel
       );
 
-      // Léger boost de luminosité sur les reflets
-      couleurTexture.rgb += vec3(fresnel * 0.15);
+      // Boost subtil de luminosité sur les reflets Fresnel
+      couleurTexture.rgb += vec3(fresnel * 0.1);
     }
 
     gl_FragColor = couleurTexture;
@@ -192,51 +259,46 @@ let textureDosCarte;
 /** @type {THREE.Timer} */
 let minuterie;
 
+/** Flag : la scène est-elle initialisée ? */
+let sceneInitialisee = false;
+
 /** Position courante et cible de la souris en NDC (-1 à 1) */
 const souris = { x: 0, y: 0 };
 const sourisCible = { x: 0, y: 0 };
-
-/** Inclinaison courante (lissée) et cible */
-const inclinaisonCourante = { x: 0, y: 0 };
 
 /* ============================================================
  *  INITIALISATION DE LA SCÈNE
  *
  *  Ref: threejs-fundamentals skill
- *   - PerspectiveCamera(fov, aspect, near, far)
- *   - WebGLRenderer({ antialias, alpha })
- *   - renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
- *   - AmbientLight + DirectionalLight
- *   - window resize handler
- *   - renderer.setAnimationLoop()
  * ============================================================ */
 
 /**
  * Initialise la scène Three.js complète.
  * Appelée une seule fois au démarrage de l'application.
- * 
- * @param {HTMLElement} conteneur — L'élément DOM qui contiendra le canvas
+ *
+ * @param {HTMLElement} conteneur — L'élément DOM contenant le canvas
  */
 export function initialiserScene(conteneur) {
+  if (sceneInitialisee) return;
+
   // --- Scène ---
   scene = new THREE.Scene();
-  // Pas de background, le CSS gère le fond sombre
   scene.background = null;
 
   // --- Caméra perspective (ref: threejs-fundamentals) ---
   camera = new THREE.PerspectiveCamera(
-    45,                                         // FOV réduit pour un look plus "flat"
-    window.innerWidth / window.innerHeight,     // Ratio d'aspect
-    0.1,                                        // Plan de coupe proche
-    100                                         // Plan de coupe éloigné
+    45,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    100
   );
-  camera.position.set(0, 0, 6); // Recul pour voir la carte entière
+  camera.position.set(0, 0, 6);
   camera.lookAt(0, 0, 0);
 
   // --- Renderer WebGL (ref: threejs-fundamentals) ---
   renderer = new THREE.WebGLRenderer({
     antialias: true,
-    alpha: true,                      // Fond transparent (le CSS gère)
+    alpha: true,
     powerPreference: 'high-performance'
   });
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -247,16 +309,13 @@ export function initialiserScene(conteneur) {
   conteneur.appendChild(renderer.domElement);
 
   // --- Éclairage (ref: threejs-fundamentals) ---
-  // Lumière ambiante douce pour ne pas écraser les couleurs
   const lumiereAmbiante = new THREE.AmbientLight(0xffffff, 0.6);
   scene.add(lumiereAmbiante);
 
-  // Lumière directionnelle principale (simule un éclairage de studio)
   const lumierePrincipale = new THREE.DirectionalLight(0xffffff, 0.8);
   lumierePrincipale.position.set(3, 4, 5);
   scene.add(lumierePrincipale);
 
-  // Lumière d'appoint pour les reflets secondaires
   const lumiereAppoint = new THREE.DirectionalLight(0xd4c4ff, 0.3);
   lumiereAppoint.position.set(-3, 2, 3);
   scene.add(lumiereAppoint);
@@ -264,7 +323,6 @@ export function initialiserScene(conteneur) {
   // --- Chargement des textures (ref: threejs-textures) ---
   textureLoader = new THREE.TextureLoader();
 
-  // Texture du dos de la carte
   textureDosCarte = textureLoader.load('/textures/card-back.png');
   textureDosCarte.colorSpace = THREE.SRGBColorSpace;
   textureDosCarte.minFilter = THREE.LinearMipmapLinearFilter;
@@ -274,114 +332,120 @@ export function initialiserScene(conteneur) {
   // --- Création du mesh de la carte ---
   creerCarteMesh();
 
-  // --- Minuterie pour les animations (ref: threejs-fundamentals Timer r183) ---
+  // --- Minuterie pour les animations (Timer r183) ---
   minuterie = new THREE.Timer();
 
-  // --- Gestion du redimensionnement (ref: threejs-fundamentals) ---
+  // --- Gestion du redimensionnement ---
   window.addEventListener('resize', gererRedimensionnement);
 
   // --- Suivi de la souris (ref: threejs-interaction) ---
-  // Conversion de la position de la souris en coordonnées NDC
   window.addEventListener('mousemove', gererMouvementSouris);
   window.addEventListener('touchmove', gererTouchMove, { passive: true });
 
-  // --- Lancement de la boucle de rendu (ref: threejs-fundamentals) ---
+  // --- Lancement de la boucle de rendu ---
   renderer.setAnimationLoop(boucleAnimation);
+
+  sceneInitialisee = true;
 }
 
 /* ============================================================
- *  CRÉATION DU MESH DE LA CARTE
- *
- *  Ref: threejs-materials skill (ShaderMaterial)
- *  Ref: threejs-shaders skill (uniforms, varyings, DoubleSide)
- *  Ref: threejs-fundamentals skill (Mesh, PlaneGeometry)
+ *  CRÉATION DU MESH
  * ============================================================ */
 
 /**
- * Crée le mesh plan qui représente la carte MTG.
- * Utilise un ShaderMaterial custom pour l'effet holographique.
+ * Crée le mesh plan de la carte MTG avec le ShaderMaterial holographique.
  */
 function creerCarteMesh() {
-  // Géométrie plane aux dimensions standard MTG
-  // PlaneGeometry(largeur, hauteur, segmentsW, segmentsH)
   const geometrie = new THREE.PlaneGeometry(CARD_WIDTH, CARD_HEIGHT, 1, 1);
 
-  // Texture placeholder transparente (sera remplacée après recherche)
   const textureVide = new THREE.Texture();
   textureVide.needsUpdate = true;
 
-  // ShaderMaterial avec notre shader holographique custom
-  // Ref: threejs-shaders skill, threejs-materials skill
   carteMaterial = new THREE.ShaderMaterial({
     uniforms: {
-      uTexture:     { value: textureVide },        // Texture face avant
-      uBackTexture: { value: textureDosCarte },     // Texture face arrière
-      uTime:        { value: 0 },                   // Temps écoulé
-      uTilt:        { value: new THREE.Vector2() },  // Inclinaison normalisée
-      uShowBack:    { value: 0.0 },                  // Flag face arrière
+      uTexture:     { value: textureVide },
+      uBackTexture: { value: textureDosCarte },
+      uTime:        { value: 0 },
+      uTilt:        { value: new THREE.Vector2() },
+      uShowBack:    { value: 0.0 },
     },
     vertexShader,
     fragmentShader,
-    side: THREE.DoubleSide,    // Visible des deux côtés
+    side: THREE.DoubleSide,
     transparent: true,
   });
 
   carteMesh = new THREE.Mesh(geometrie, carteMaterial);
   scene.add(carteMesh);
 
-  // Rendre la carte invisible tant qu'aucune image n'est chargée
+  // Invisible tant qu'aucune image n'est chargée
   carteMesh.visible = false;
+}
+
+/* ============================================================
+ *  CONTRÔLE DE VISIBILITÉ — appelé par main.js
+ * ============================================================ */
+
+/**
+ * Affiche la carte dans la scène (mode inspection).
+ */
+export function afficherCarte() {
+  carteMesh.visible = true;
+}
+
+/**
+ * Masque la carte (retour à la grille).
+ * Réinitialise l'inclinaison pour un état propre.
+ */
+export function masquerCarte() {
+  carteMesh.visible = false;
+  carteMesh.rotation.set(0, 0, 0);
+  souris.x = 0;
+  souris.y = 0;
+  sourisCible.x = 0;
+  sourisCible.y = 0;
 }
 
 /* ============================================================
  *  MISE À JOUR DE LA TEXTURE
  *
- *  Ref: threejs-textures skill
- *   - TextureLoader.load() avec callbacks
- *   - colorSpace = SRGBColorSpace pour les textures couleur
- *   - minFilter, magFilter, anisotropy
- *   - dispose() de l'ancienne texture
+ *  Ref: threejs-textures skill (dispose, colorSpace, anisotropy)
  * ============================================================ */
 
 /**
  * Charge une nouvelle image de carte et l'applique au mesh existant.
- * Ne recrée PAS la scène — met juste à jour la texture.
+ * Ne recrée PAS la scène.
  *
- * @param {string} imageUrl — URL de l'image haute résolution (Scryfall)
+ * @param {string} imageUrl — URL de l'image haute résolution
  * @returns {Promise<void>}
  */
 export function mettreAJourTexture(imageUrl) {
   return new Promise((resolve, reject) => {
     textureLoader.load(
       imageUrl,
-      // Callback de succès
       (nouvelleTexture) => {
-        // Configuration de la texture (ref: threejs-textures skill)
+        // Configuration (ref: threejs-textures skill)
         nouvelleTexture.colorSpace = THREE.SRGBColorSpace;
         nouvelleTexture.minFilter = THREE.LinearMipmapLinearFilter;
         nouvelleTexture.magFilter = THREE.LinearFilter;
         nouvelleTexture.generateMipmaps = true;
-        // Anisotropie maximale pour la netteté en angle
         nouvelleTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
-        // Libération de l'ancienne texture (ref: threejs-textures dispose pattern)
+        // Libération de l'ancienne texture (ref: dispose pattern)
         if (textureFaceAvant && textureFaceAvant.image) {
           textureFaceAvant.dispose();
         }
 
-        // Mise à jour de l'uniform sans recréer le material
         textureFaceAvant = nouvelleTexture;
         carteMaterial.uniforms.uTexture.value = nouvelleTexture;
 
-        // Rendre la carte visible et réinitialiser la rotation
+        // Afficher et réinitialiser la rotation
         carteMesh.visible = true;
         carteMesh.rotation.set(0, 0, 0);
 
         resolve();
       },
-      // Callback de progression (non utilisé)
       undefined,
-      // Callback d'erreur
       (erreur) => {
         reject(new Error('Impossible de charger l\'image de la carte.'));
       }
@@ -390,31 +454,25 @@ export function mettreAJourTexture(imageUrl) {
 }
 
 /* ============================================================
- *  GESTION DES ÉVÉNEMENTS
- *
- *  Ref: threejs-interaction skill
- *   - Conversion souris → NDC : (clientX / width) * 2 - 1
- *   - Support tactile
+ *  GESTION DES ÉVÉNEMENTS (ref: threejs-interaction)
  * ============================================================ */
 
 /**
  * Met à jour la position cible de la souris en NDC.
- * @param {MouseEvent} evenement
+ * @param {MouseEvent} ev
  */
-function gererMouvementSouris(evenement) {
-  // Conversion en coordonnées normalisées (-1 à 1)
-  // Ref: threejs-interaction — Mouse Position Conversion
-  sourisCible.x = (evenement.clientX / window.innerWidth) * 2 - 1;
-  sourisCible.y = -(evenement.clientY / window.innerHeight) * 2 + 1;
+function gererMouvementSouris(ev) {
+  sourisCible.x = (ev.clientX / window.innerWidth) * 2 - 1;
+  sourisCible.y = -(ev.clientY / window.innerHeight) * 2 + 1;
 }
 
 /**
  * Support tactile pour l'effet tilt.
- * @param {TouchEvent} evenement
+ * @param {TouchEvent} ev
  */
-function gererTouchMove(evenement) {
-  if (evenement.touches.length === 1) {
-    const touch = evenement.touches[0];
+function gererTouchMove(ev) {
+  if (ev.touches.length === 1) {
+    const touch = ev.touches[0];
     sourisCible.x = (touch.clientX / window.innerWidth) * 2 - 1;
     sourisCible.y = -(touch.clientY / window.innerHeight) * 2 + 1;
   }
@@ -422,7 +480,6 @@ function gererTouchMove(evenement) {
 
 /**
  * Ajuste la caméra et le renderer lors du redimensionnement.
- * Ref: threejs-fundamentals — Responsive Canvas pattern
  */
 function gererRedimensionnement() {
   const largeur = window.innerWidth;
@@ -438,50 +495,36 @@ function gererRedimensionnement() {
 /* ============================================================
  *  BOUCLE D'ANIMATION
  *
- *  Ref: threejs-fundamentals — renderer.setAnimationLoop()
- *  Ref: threejs-interaction — smooth mouse tracking with lerp
- *  Ref: threejs-shaders — updating uniforms (time, tilt)
+ *  Tilt snappier : LERP_FACTOR à 0.18 (était 0.065).
+ *  Un seul lerp entre sourisCible → souris, puis application directe
+ *  à la rotation. Plus de double-interpolation.
  * ============================================================ */
 
 /**
  * Boucle de rendu principale.
- * Gère l'interpolation de l'inclinaison et la mise à jour des uniforms.
  */
 function boucleAnimation() {
   minuterie.update();
   const tempsEcoule = minuterie.getElapsed();
 
-  // --- Interpolation lissée de la position souris (Lerp) ---
-  // Ref: threejs-interaction — smooth interpolation
-  // Ref: threejs-fundamentals — MathUtils.lerp()
+  // --- Interpolation lissée mais snappy (ref: threejs-interaction) ---
   souris.x = THREE.MathUtils.lerp(souris.x, sourisCible.x, LERP_FACTOR);
   souris.y = THREE.MathUtils.lerp(souris.y, sourisCible.y, LERP_FACTOR);
 
   if (carteMesh.visible) {
-    // --- Inclinaison de la carte selon la souris ---
-    // La rotation X dépend du mouvement vertical (souris.y)
-    // La rotation Y dépend du mouvement horizontal (souris.x)
-    const cibleRotX = souris.y * MAX_TILT;
-    const cibleRotY = souris.x * MAX_TILT;
+    // Application directe (un seul lerp, plus de double-interpolation)
+    carteMesh.rotation.x = souris.y * MAX_TILT;
+    carteMesh.rotation.y = souris.x * MAX_TILT;
 
-    inclinaisonCourante.x = THREE.MathUtils.lerp(inclinaisonCourante.x, cibleRotX, LERP_FACTOR);
-    inclinaisonCourante.y = THREE.MathUtils.lerp(inclinaisonCourante.y, cibleRotY, LERP_FACTOR);
-
-    carteMesh.rotation.x = inclinaisonCourante.x;
-    carteMesh.rotation.y = inclinaisonCourante.y;
-
-    // --- Détection de la face visible (avant / arrière) ---
-    // Si la carte est retournée à plus de 90°, on affiche le dos
-    // (Cela arrive si l'utilisateur manipule la rotation via d'autres moyens)
+    // --- Détection de la face visible ---
     const angleAbsoluY = Math.abs(carteMesh.rotation.y % (Math.PI * 2));
     const estFaceArriere = angleAbsoluY > Math.PI / 2 && angleAbsoluY < Math.PI * 1.5;
     carteMaterial.uniforms.uShowBack.value = estFaceArriere ? 1.0 : 0.0;
 
-    // --- Mise à jour des uniforms du shader (ref: threejs-shaders) ---
+    // --- Mise à jour des uniforms du shader ---
     carteMaterial.uniforms.uTime.value = tempsEcoule;
     carteMaterial.uniforms.uTilt.value.set(souris.x, souris.y);
   }
 
-  // Rendu final
   renderer.render(scene, camera);
 }
